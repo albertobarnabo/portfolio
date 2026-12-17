@@ -1,105 +1,70 @@
 "use client";
 
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { FiMenu, FiX } from "react-icons/fi";
+import { SiGithub, SiLinkedin } from "react-icons/si";
 import { SITE } from "@/data/site";
+import { CONTACT_PATH, HOME_PATH, MODELS_PATH, PROJECTS_PATH } from "@/data/routes";
 
 const LINKS = [
-  { label: "Work", href: "#work", id: "work" },
-  { label: "Models", href: "#models", id: "models" },
-  { label: "About", href: "#about", id: "about" },
-  { label: "Contact", href: "#contact", id: "contact" },
+  { href: HOME_PATH, label: "Home", current: (p: string) => p === HOME_PATH },
+  { href: PROJECTS_PATH, label: "Projects", current: (p: string) => p.startsWith(PROJECTS_PATH) },
+  { href: MODELS_PATH, label: "Models & datasets", current: (p: string) => p === MODELS_PATH },
+  { href: CONTACT_PATH, label: "Contact", current: (p: string) => p === CONTACT_PATH },
 ];
 
-type Theme = "night" | "paper" | "champagne";
-
-export default function Nav() {
-  const [scrolled, setScrolled] = useState(false);
-  const [theme, setTheme] = useState<Theme>("night");
-  const [active, setActive] = useState("");
+/** Sits over the dark top band every page starts with. On phones the links fold into a menu. */
+export default function Nav({ first, last }: { first: string; last: string }) {
+  const path = usePathname();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-nav-theme]"));
-    const anchors = Array.from(document.querySelectorAll<HTMLElement>("main section[id], footer[id]"));
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const y = window.scrollY;
-      setScrolled(y > 24);
-      let t: Theme = "night";
-      for (const s of sections) if (s.offsetTop <= y + 64) t = (s.dataset.navTheme as Theme) || "night";
-      setTheme(t);
-      let a = "";
-      for (const s of anchors) if (s.offsetTop - 140 <= y) a = s.id;
-      setActive(a);
-    };
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
-    update();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
-    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); };
-  }, []);
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const links = (onPick?: () => void) =>
+    LINKS.map((l) => (
+      <Link key={l.label} href={l.href} aria-current={l.current(path) ? "page" : undefined} onClick={onPick}>
+        {l.label}
+      </Link>
+    ));
 
   return (
-    <header
-      className={`theme-${theme} sticky top-0 z-50 border-b transition-[background-color,border-color,color] duration-300 ${
-        scrolled ? "border-rule" : "border-transparent"
-      }`}
-      style={{ backgroundColor: "color-mix(in srgb, var(--bg) 90%, transparent)", backdropFilter: "blur(10px)" }}
-    >
-      <div className="wrap flex h-16 items-center justify-between">
-        <a href="#top" aria-label={SITE.name} className="text-[0.9375rem] font-medium tracking-[-0.01em]">
-          <span className="text-accent">A</span>lberto <span className="text-accent">B</span>arnabò
-        </a>
-
-        <nav aria-label="Primary" className="hidden items-center gap-8 md:flex">
-          {LINKS.map((l) => (
-            <a
-              key={l.href}
-              href={l.href}
-              className={`relative py-1 text-[0.875rem] transition-colors duration-300 hover:text-accent ${active === l.id ? "text-text" : "text-muted"}`}
-            >
-              {l.label}
-              <span
-                aria-hidden
-                className={`absolute -bottom-[3px] left-0 h-px w-full bg-accent transition-opacity duration-300 ${active === l.id ? "opacity-100" : "opacity-0"}`}
-              />
-            </a>
-          ))}
-        </nav>
-
-        <div className="hidden items-center gap-6 text-[0.875rem] text-muted md:flex">
-          <a href={SITE.hf} className="transition-colors hover:text-accent" target="_blank" rel="noreferrer">Hugging Face</a>
-          <a href={SITE.github} className="transition-colors hover:text-accent" target="_blank" rel="noreferrer">GitHub</a>
+    <header className="neo-top">
+      <div className="neo-wrap neo-nav">
+        <Link href={HOME_PATH} className="neo-wordmark" aria-label={`${first} ${last}, home`}>
+          <span className="neo-mark">{first[0]}</span>
+          {first.slice(1)} <span className="neo-mark">{last[0]}</span>
+          {last.slice(1)}
+        </Link>
+        <nav aria-label="Primary" className="neo-navlinks neo-glass">{links()}</nav>
+        <div className="neo-nav-end">
+          <a href={SITE.linkedin} className="neo-nav-icon neo-glass" target="_blank" rel="noreferrer" aria-label="LinkedIn">
+            <SiLinkedin aria-hidden />
+          </a>
+          <a href={SITE.github} className="neo-nav-icon neo-glass" target="_blank" rel="noreferrer" aria-label="GitHub">
+            <SiGithub aria-hidden />
+          </a>
+          <button
+            type="button"
+            className="neo-menu-btn neo-glass"
+            aria-expanded={open}
+            aria-controls="neo-menu"
+            aria-label={open ? "Close menu" : "Open menu"}
+            onClick={() => setOpen((o) => !o)}
+          >
+            {open ? <FiX aria-hidden /> : <FiMenu aria-hidden />}
+          </button>
         </div>
-
-        <button
-          type="button"
-          className="text-[0.875rem] text-muted md:hidden"
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          onClick={() => setOpen((v) => !v)}
-        >
-          {open ? "Close" : "Menu"}
-        </button>
       </div>
-
       {open && (
-        <nav id="mobile-nav" aria-label="Primary" className="wrap border-t border-rule bg-bg pb-6 md:hidden">
-          <ul>
-            {LINKS.map((l) => (
-              <li key={l.href} className="border-b border-rule">
-                <a href={l.href} onClick={() => setOpen(false)} className="block py-4 text-[1.375rem] tracking-[-0.02em]">
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-5 flex gap-6 text-[0.875rem] text-muted">
-            <a href={SITE.hf} target="_blank" rel="noreferrer">Hugging Face</a>
-            <a href={SITE.github} target="_blank" rel="noreferrer">GitHub</a>
-            <a href={SITE.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
-          </div>
+        <nav id="neo-menu" aria-label="Primary" className="neo-menu">
+          <div className="neo-wrap">{links(() => setOpen(false))}</div>
         </nav>
       )}
     </header>

@@ -1,41 +1,52 @@
 "use client";
 
-import { m, useInView } from "motion/react";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-/** Fades + rises children once, when they enter the viewport. */
-export function Reveal({
+/**
+ * Adds `is-in` the first time the block scrolls into view, so CSS can play its entrance once.
+ * With `glow`, a soft light follows a real mouse pointer across it (via --mx / --my).
+ */
+export default function Reveal({
+  className = "",
+  glow = false,
+  threshold = 0.2,
   children,
-  delay = 0,
-  className,
-  amount = 0.2,
 }: {
-  children: React.ReactNode;
-  delay?: number;
   className?: string;
-  amount?: number;
+  glow?: boolean;
+  threshold?: number;
+  children: React.ReactNode;
 }) {
-  return (
-    <m.div
-      className={className}
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount }}
-      transition={{ duration: 0.7, ease: EASE, delay }}
-    >
-      {children}
-    </m.div>
-  );
-}
-
-/** Adds the `in-view` class once visible — for CSS-driven effects like the ledger bars. */
-export function InView({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { once: true, amount: 0.15 });
+  const [seen, setSeen] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+
+  const onMove = glow
+    ? (e: React.PointerEvent<HTMLDivElement>) => {
+        if (e.pointerType !== "mouse") return;
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
+      }
+    : undefined;
+
   return (
-    <div ref={ref} className={`${className} ${inView ? "in-view" : ""}`.trim()}>
+    <div ref={ref} className={`${className}${seen ? " is-in" : ""}${glow ? " neo-glow" : ""}`} onPointerMove={onMove}>
       {children}
     </div>
   );
